@@ -1,0 +1,1115 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Meine Remix-KI</title>
+<style>
+  :root {
+    --bg: #0d0f14;
+    --panel: #161a22;
+    --panel2: #1e2430;
+    --border: #2a3140;
+    --text: #e8ebf2;
+    --muted: #8b93a5;
+    --accent: #7c5cff;
+    --accent2: #4fc3f7;
+    --ok: #4ade80;
+    --no: #ff6b6b;
+    --user: #2b2f45;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    overflow: hidden;
+  }
+
+  /* ---------- Sidebar ---------- */
+  .sidebar {
+    width: 250px; min-width: 250px;
+    background: var(--panel);
+    border-right: 1px solid var(--border);
+    display: flex; flex-direction: column;
+    padding: 16px; gap: 12px;
+  }
+  .logo { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; padding-bottom: 8px; border-bottom: 1px solid var(--border); }
+  .logo .dot { width: 12px; height: 12px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), var(--accent2)); }
+  .new-chat {
+    background: linear-gradient(135deg, var(--accent), #9d7cff);
+    border: none; color: #fff; padding: 11px; border-radius: 10px;
+    font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+  .new-chat:hover { opacity: .85; }
+  .chat-list { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+  .chat-item {
+    padding: 10px 12px; border-radius: 8px; font-size: 13px; cursor: pointer;
+    color: var(--muted); display: flex; justify-content: space-between; align-items: center;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .chat-item:hover { background: var(--panel2); }
+  .chat-item.active { background: var(--panel2); color: var(--text); }
+  .chat-item .del { opacity: 0; color: var(--no); font-weight: bold; padding: 0 4px; flex-shrink: 0; }
+  .chat-item:hover .del { opacity: .8; }
+  .sidebar-foot { display: flex; flex-direction: column; gap: 8px; }
+  .settings-btn {
+    background: var(--panel2); border: 1px solid var(--border);
+    color: var(--text); padding: 11px; border-radius: 10px;
+    font-size: 14px; cursor: pointer; text-align: center;
+  }
+  .settings-btn:hover { border-color: var(--accent); }
+  .rules-mini {
+    font-size: 11.5px; color: var(--muted); line-height: 1.6;
+    background: var(--panel2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 10px 12px;
+  }
+  .rules-mini b { font-size: 11px; letter-spacing: .4px; }
+  .rules-mini .ok { color: var(--ok); }
+  .rules-mini .no { color: var(--no); }
+
+  /* ---------- Main ---------- */
+  .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+  .header {
+    padding: 12px 24px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    background: var(--panel); flex-wrap: wrap;
+  }
+  .tabs { display: flex; gap: 6px; background: var(--panel2); border: 1px solid var(--border); border-radius: 11px; padding: 4px; }
+  .tab {
+    border: none; background: none; color: var(--muted);
+    padding: 8px 18px; border-radius: 8px; font-size: 13.5px; font-weight: 600; cursor: pointer;
+  }
+  .tab.active { background: linear-gradient(135deg, var(--accent), #9d7cff); color: #fff; }
+  .status { font-size: 12px; padding: 5px 12px; border-radius: 20px; background: var(--panel2); color: var(--muted); border: 1px solid var(--border); }
+  .status.ok { color: var(--ok); border-color: #14532d; }
+  .status.bad { color: var(--no); border-color: #7f1d1d; }
+
+  .view { flex: 1; overflow-y: auto; display: none; flex-direction: column; }
+  .view.active { display: flex; }
+
+  /* ---------- Chat ---------- */
+  #chat { padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+  .msg { display: flex; gap: 12px; max-width: 800px; }
+  .msg.user { align-self: flex-end; flex-direction: row-reverse; }
+  .avatar {
+    width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center; font-size: 16px;
+  }
+  .msg.assistant .avatar { background: linear-gradient(135deg, var(--accent), var(--accent2)); }
+  .msg.user .avatar { background: var(--user); }
+  .bubble {
+    padding: 13px 17px; border-radius: 14px; font-size: 14.5px; line-height: 1.65;
+    white-space: pre-wrap; word-break: break-word;
+  }
+  .msg.assistant .bubble { background: var(--panel2); border: 1px solid var(--border); border-top-left-radius: 4px; }
+  .msg.user .bubble { background: var(--user); border-top-right-radius: 4px; }
+  .bubble code { background: #10131a; padding: 2px 6px; border-radius: 5px; font-family: Consolas, monospace; font-size: 13px; }
+
+  .empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; color: var(--muted); text-align: center; padding: 24px; }
+  .empty h2 { color: var(--text); font-size: 24px; }
+  .empty .orb { width: 70px; height: 70px; border-radius: 50%; background: linear-gradient(135deg, var(--accent), var(--accent2)); animation: pulse 2.5s infinite; }
+  @keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(124,92,255,.4); } 50% { box-shadow: 0 0 0 22px rgba(124,92,255,0); } }
+  .hint { font-size: 13px; max-width: 480px; line-height: 1.7; }
+  .hint b { color: var(--text); }
+
+  .typing { display: inline-flex; gap: 5px; padding: 6px 0; }
+  .typing span { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: blink 1.2s infinite; }
+  .typing span:nth-child(2) { animation-delay: .2s; }
+  .typing span:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { 0%,80%,100% { opacity: .25; } 40% { opacity: 1; } }
+
+  .input-area { padding: 16px 24px 22px; }
+  .input-box {
+    display: flex; gap: 10px; align-items: flex-end;
+    background: var(--panel2); border: 1px solid var(--border);
+    border-radius: 15px; padding: 11px 13px; max-width: 860px; margin: 0 auto;
+    transition: border-color .2s;
+  }
+  .input-box:focus-within { border-color: var(--accent); }
+  textarea { flex: 1; background: none; border: none; outline: none; color: var(--text); font-size: 14.5px; font-family: inherit; resize: none; max-height: 160px; line-height: 1.5; }
+  .send {
+    background: linear-gradient(135deg, var(--accent), #9d7cff);
+    border: none; color: #fff; width: 38px; height: 38px; border-radius: 10px;
+    font-size: 16px; cursor: pointer; flex-shrink: 0;
+  }
+  .send:disabled { opacity: .4; cursor: default; }
+  .footer-note { text-align: center; font-size: 11.5px; color: var(--muted); margin-top: 9px; }
+
+  /* ---------- Remix-Studio ---------- */
+  .remix-wrap { padding: 26px 24px 34px; max-width: 860px; margin: 0 auto; width: 100%; display: flex; flex-direction: column; gap: 18px; }
+  .remix-card { background: var(--panel); border: 1px solid var(--border); border-radius: 15px; padding: 20px; }
+  .remix-card h3 { font-size: 15px; margin-bottom: 4px; }
+  .remix-card .sub { font-size: 12.5px; color: var(--muted); margin-bottom: 13px; line-height: 1.5; }
+  .remix-card textarea, .remix-card input {
+    width: 100%; background: var(--panel2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 12px 14px; color: var(--text);
+    font-size: 14px; font-family: inherit; outline: none; line-height: 1.6; resize: vertical;
+  }
+  .remix-card textarea:focus, .remix-card input:focus { border-color: var(--accent); }
+  .remix-card textarea { min-height: 92px; }
+  .rules-view { display: flex; flex-direction: column; gap: 9px; }
+  .rule-line { font-size: 13.5px; line-height: 1.6; display: flex; gap: 9px; }
+  .rule-line .tag { flex-shrink: 0; font-weight: 700; font-size: 12.5px; }
+  .rule-line.ok .tag { color: var(--ok); }
+  .rule-line.no .tag { color: var(--no); }
+  .rule-line .body { color: var(--text); word-break: break-word; }
+  .rule-line.empty .body { color: var(--muted); font-style: italic; }
+  .remix-actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .btn-big {
+    background: linear-gradient(135deg, var(--accent), #9d7cff);
+    border: none; color: #fff; padding: 13px 30px; border-radius: 11px;
+    font-size: 15px; font-weight: 700; cursor: pointer;
+  }
+  .btn-big:disabled { opacity: .45; cursor: default; }
+  .btn-sm {
+    background: var(--panel2); border: 1px solid var(--border); color: var(--muted);
+    padding: 12px 18px; border-radius: 11px; font-size: 13.5px; cursor: pointer;
+  }
+  .btn-sm:hover { color: var(--text); border-color: var(--accent); }
+  .output-box {
+    background: #10131a; border: 1px solid var(--border); border-radius: 13px;
+    padding: 18px; min-height: 120px; font-size: 14.5px; line-height: 1.7;
+    white-space: pre-wrap; word-break: break-word;
+  }
+  .output-box .placeholder { color: var(--muted); font-style: italic; }
+  .blocked {
+    color: var(--no); font-weight: 600;
+  }
+
+  /* ---------- Musik / MP3 ---------- */
+  .upload-drop {
+    border: 2px dashed var(--border); border-radius: 13px;
+    padding: 22px; text-align: center;
+    display: flex; flex-direction: column; align-items: center; gap: 9px;
+    transition: border-color .2s, background .2s;
+  }
+  .upload-drop.dragover { border-color: var(--accent); background: rgba(124,92,255,.08); }
+  .upload-btn {
+    background: var(--panel2); border: 1px solid var(--border);
+    color: var(--text); padding: 11px 24px; border-radius: 10px;
+    font-size: 14px; font-weight: 600; cursor: pointer;
+  }
+  .upload-btn:hover { border-color: var(--accent); }
+  .drop-hint { font-size: 12px; color: var(--muted); }
+  .track {
+    display: flex; align-items: center; gap: 11px;
+    background: var(--panel2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 9px 12px; margin-top: 9px;
+  }
+  .track.active { border-color: var(--accent); }
+  .track .play {
+    width: 34px; height: 34px; border-radius: 50%; flex-shrink: 0;
+    background: linear-gradient(135deg, var(--accent), #9d7cff);
+    border: none; color: #fff; font-size: 13px; cursor: pointer;
+  }
+  .track .meta { flex: 1; min-width: 0; }
+  .track .name { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .track .dur { font-size: 11.5px; color: var(--muted); }
+  .track .icon-btn {
+    background: none; border: none; color: var(--muted); cursor: pointer;
+    font-size: 14px; padding: 4px 5px; flex-shrink: 0;
+  }
+  .track .icon-btn:hover { color: var(--text); }
+  .track .icon-btn.del:hover { color: var(--no); }
+  .player {
+    display: flex; align-items: center; gap: 11px;
+    background: #10131a; border: 1px solid var(--border);
+    border-radius: 11px; padding: 11px 14px; margin-top: 13px;
+    font-size: 12px; color: var(--muted);
+  }
+  .player .pp {
+    width: 38px; height: 38px; border-radius: 50%; flex-shrink: 0;
+    background: linear-gradient(135deg, var(--accent), #9d7cff);
+    border: none; color: #fff; font-size: 14px; cursor: pointer;
+  }
+  .player .np { flex-shrink: 0; max-width: 160px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .player input[type=range] { flex: 1; accent-color: var(--accent); }
+  .ai-note {
+    font-size: 12px; color: var(--muted); line-height: 1.55;
+    margin-top: 12px; background: var(--panel2);
+    border: 1px solid var(--border); border-radius: 9px; padding: 9px 12px;
+  }
+  .ai-note b { color: var(--accent2); }
+
+  /* ---------- Settings modal ---------- */
+  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: none; align-items: center; justify-content: center; z-index: 50; backdrop-filter: blur(3px); }
+  .overlay.open { display: flex; }
+  .modal {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
+    padding: 24px; width: 520px; max-width: 94vw; max-height: 90vh; overflow-y: auto;
+  }
+  .modal h2 { font-size: 17px; margin-bottom: 4px; }
+  .modal .modal-sub { font-size: 12.5px; color: var(--muted); margin-bottom: 18px; line-height: 1.5; }
+  .field { margin-bottom: 15px; }
+  .field label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
+  .field label.ok { color: var(--ok); }
+  .field label.no { color: var(--no); }
+  .field select, .field input, .field textarea {
+    width: 100%; background: var(--panel2); border: 1px solid var(--border);
+    border-radius: 9px; padding: 10px 12px; color: var(--text); font-size: 13.5px;
+    font-family: inherit; outline: none; line-height: 1.55; resize: vertical;
+  }
+  .field select:focus, .field input:focus, .field textarea:focus { border-color: var(--accent); }
+  .field small { color: var(--muted); font-size: 11.5px; display: block; margin-top: 5px; line-height: 1.5; }
+  .field small a { color: var(--accent2); }
+  .divider { border: none; border-top: 1px solid var(--border); margin: 18px 0; }
+  .section-title { font-size: 13px; font-weight: 700; letter-spacing: .5px; color: var(--muted); text-transform: uppercase; margin-bottom: 12px; }
+  .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 6px; }
+  .btn { padding: 10px 20px; border-radius: 9px; border: none; font-size: 14px; cursor: pointer; font-weight: 600; }
+  .btn.primary { background: linear-gradient(135deg, var(--accent), #9d7cff); color: #fff; }
+  .btn.ghost { background: var(--panel2); color: var(--muted); border: 1px solid var(--border); }
+
+  @media (max-width: 720px) { .sidebar { display: none; } }
+</style>
+</head>
+<body>
+
+<aside class="sidebar">
+  <div class="logo"><span class="dot"></span> Meine Remix-KI</div>
+  <button class="new-chat" id="newChatBtn">＋ Neuer Chat</button>
+  <div class="chat-list" id="chatList"></div>
+  <div class="sidebar-foot">
+    <div class="rules-mini" id="rulesMini"></div>
+    <button class="settings-btn" id="settingsBtn">⚙️ Einstellungen &amp; Regeln</button>
+  </div>
+</aside>
+
+<main class="main">
+  <div class="header">
+    <div class="tabs">
+      <button class="tab active" id="tabChat">💬 Chat</button>
+      <button class="tab" id="tabRemix">🎨 Erstellen / Remix</button>
+    </div>
+    <span class="status" id="status">Prüfe Verbindung…</span>
+  </div>
+
+  <!-- ===== Chat-Ansicht ===== -->
+  <section class="view active" id="viewChat">
+    <div id="chat">
+      <div class="empty">
+        <div class="orb"></div>
+        <h2>Hallo! 👋</h2>
+        <p class="hint">
+          Ich bin <b>deine private Remix-KI</b> – und ich halte mich an <b>deine Regeln</b>,
+          die du selbst eintippst.<br><br>
+          ✅ Was ich erstellen soll &nbsp;·&nbsp; 🚫 Was ich niemals erstelle<br>
+          Beides legst du unter <b>⚙️ Einstellungen &amp; Regeln</b> fest.
+        </p>
+      </div>
+    </div>
+    <div class="input-area">
+      <div class="input-box">
+        <textarea id="input" rows="1" placeholder="Schreibe deiner KI… (Enter = senden, Shift+Enter = neue Zeile)"></textarea>
+        <button class="send" id="sendBtn" title="Senden">➤</button>
+      </div>
+      <div class="footer-note">Deine Gespräche und Regeln bleiben nur lokal auf deinem Gerät.</div>
+    </div>
+  </section>
+
+  <!-- ===== Remix / Erstellen-Ansicht ===== -->
+  <section class="view" id="viewRemix">
+    <div class="remix-wrap">
+      <div class="remix-card">
+        <h3>🎨 Was soll ich erstellen?</h3>
+        <p class="sub">Tippe hier deinen Auftrag ein – z. B. „Eine spannende Kurzgeschichte über einen Drachen, der kocht" oder „Ein Gedicht über Sommer".</p>
+        <textarea id="remixTask" placeholder="z. B.: Schreibe eine lustige Geschichte über einen Hund, der Pizza backt…"></textarea>
+      </div>
+
+      <div class="remix-card">
+        <h3>🔁 Vorlage zum Remixen (optional)</h3>
+        <p class="sub">Du hast schon einen Text? Füge ihn hier ein und sag oben, was ich daraus machen soll – umschreiben, kürzen, lustiger machen, auf Deutsch übersetzen …</p>
+        <textarea id="remixTemplate" placeholder="Optional: Text einfügen, den ich umgestalten soll…"></textarea>
+      </div>
+
+      <div class="remix-card">
+        <h3>🎵 Deine eigene Musik (MP3)</h3>
+        <p class="sub">Lade deine eigenen Audio-Dateien hoch und spiele sie direkt hier ab. Sie bleiben zu 100 % auf deinem Gerät – nichts wird zu irgendwelchen Servern hochgeladen.</p>
+        <div class="upload-drop" id="dropZone">
+          <input type="file" id="audioInput" accept="audio/*,.mp3,.wav,.ogg,.m4a,.flac" multiple hidden>
+          <button class="upload-btn" id="uploadBtn">⬆️ MP3 / Audio hochladen</button>
+          <span class="drop-hint">oder Dateien hierher ziehen (MP3, WAV, OGG, M4A, FLAC)</span>
+        </div>
+        <div class="player" id="playerBox" style="display:none">
+          <button class="pp" id="playPause" title="Abspielen/Pause">▶</button>
+          <span id="curTime">0:00</span>
+          <input type="range" id="seek" value="0" min="0" max="100" step="0.1">
+          <span id="durTime">0:00</span>
+          <span class="np" id="nowPlaying"></span>
+        </div>
+        <div id="trackList"></div>
+        <div class="ai-note" id="audioAiNote">
+          🎧 <b>Tipp:</b> Neben jedem Track kannst du die KI fragen, was sie mit dem Audio machen soll –
+          z. B. transkribieren oder zusammenfassen. Das kann nur <b>Mistral Voxtral</b>
+          (in den Einstellungen Anbieter „Mistral AI" wählen) – lokale Modelle können Audio-Inhalte nicht hören.
+        </div>
+      </div>
+
+      <div class="remix-card">
+        <h3>📏 Deine Regeln</h3>
+        <p class="sub">Diese Regeln hast du selbst eingetippt. Ich halte mich strikt daran – du kannst sie jederzeit unter ⚙️ ändern.</p>
+        <div class="rules-view" id="rulesView"></div>
+      </div>
+
+      <div class="remix-actions">
+        <button class="btn-big" id="remixBtn">✨ Erstellen</button>
+        <button class="btn-sm" id="copyBtn">📋 Kopieren</button>
+        <button class="btn-sm" id="stopBtn" style="display:none">⏹ Stop</button>
+      </div>
+
+      <div class="output-box" id="remixOutput"><span class="placeholder">Dein Ergebnis erscheint hier…</span></div>
+    </div>
+  </section>
+</main>
+
+<!-- ===== Einstellungen ===== -->
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <h2>⚙️ Einstellungen &amp; Regeln</h2>
+    <p class="modal-sub">Du bestimmst, was deine KI darf – und was nicht. Alles wird nur lokal gespeichert.</p>
+
+    <div class="section-title">Deine Regeln</div>
+
+    <div class="field">
+      <label class="ok">✅ Was die KI erstellen soll (erlaubt)</label>
+      <textarea id="allowList" rows="4" placeholder="Eine Regel pro Zeile, z. B.:
+Geschichten und Gedichte
+Hausaufgaben-Hilfe
+Programmieren lernen"></textarea>
+      <small>Leer lassen = die KI darf alles erstellen (außer dem Verbotenen).</small>
+    </div>
+
+    <div class="field">
+      <label class="no">🚫 Was die KI NIEMALS erstellen soll (verboten)</label>
+      <textarea id="denyList" rows="4" placeholder="Eine Regel pro Zeile, z. B.:
+Gewalt
+Hausaufgaben komplett vorschreiben (nur helfen)
+Persönliche Daten über mich"></textarea>
+      <small>Die KI lehnt Verbotes-Anfragen höflich ab – egal wie sie gefragt werden.</small>
+    </div>
+
+    <hr class="divider">
+    <div class="section-title">Verbindung &amp; Persönlichkeit</div>
+
+    <div class="field">
+      <label>Anbieter (wo soll die KI laufen?)</label>
+      <select id="provider">
+        <option value="ollama">🖥️ Ollama – kostenlos &amp; 100 % privat (auf deinem PC)</option>
+        <option value="mistral">☁️ Mistral AI – kostenloser API-Schlüssel nötig</option>
+        <option value="openrouter">☁️ OpenRouter – kostenlose Modelle, API-Schlüssel nötig</option>
+      </select>
+    </div>
+
+    <div class="field" id="urlField">
+      <label>Ollama-Adresse</label>
+      <input id="ollamaUrl" value="http://localhost:11434">
+      <small>Ollama mit Browser-Zugriff starten:<br>
+        <code>OLLAMA_ORIGINS=* ollama serve</code><br>
+        (Windows PowerShell: <code>$env:OLLAMA_ORIGINS="*"; ollama serve</code>)</small>
+    </div>
+
+    <div class="field" id="keyField" style="display:none">
+      <label>API-Schlüssel</label>
+      <input id="apiKey" type="password" placeholder="Dein Schlüssel – wird nur lokal gespeichert">
+      <small id="keyHint"></small>
+    </div>
+
+    <div class="field">
+      <label>Modell</label>
+      <input id="model" list="modelList" placeholder="z. B. llama3.2">
+      <datalist id="modelList"></datalist>
+      <small id="modelHint"></small>
+    </div>
+
+    <div class="field">
+      <label>Persönlichkeit</label>
+      <textarea id="systemPrompt" rows="3"></textarea>
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn ghost" id="closeSettings">Abbrechen</button>
+      <button class="btn primary" id="saveSettings">Speichern</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   Meine Remix-KI – läuft komplett im Browser, alle Daten lokal.
+   - Chat-Modus: normale Unterhaltung
+   - Erstellen/Remix-Modus: Auftrag + optionale Vorlage
+   - Eigene Regeln: Erlaubt-Liste (✅) und Verbots-Liste (🚫),
+     beide werden in jeden System-Prompt eingebrannt.
+   ============================================================ */
+
+const $ = id => document.getElementById(id);
+const store = {
+  get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  set: (k, v) => localStorage.setItem(k, JSON.stringify(v)),
+};
+
+const DEFAULTS = {
+  provider: 'ollama',
+  ollamaUrl: 'http://localhost:11434',
+  apiKey: '',
+  model: 'llama3.2',
+  systemPrompt: 'Du bist meine persönliche KI. Antworte auf Deutsch, sei freundlich, hilfsbereit und präzise.',
+  allowList: '',
+  denyList: 'Gewalt,_DISKRIMINIERUNG,_ILLEGALES',
+};
+DEFAULTS.denyList = '';
+
+let settings = Object.assign({}, DEFAULTS, store.get('mpki_settings', {}));
+let chats = store.get('mpki_chats', []);
+let activeId = store.get('mpki_active', null);
+let busy = false;
+let remixAbort = null;
+
+/* ---------- Regeln ---------- */
+function parseRules(t) {
+  return t.split('\n').map(s => s.trim().replace(/^[-•*]\s*/, '')).filter(Boolean);
+}
+
+function buildSystemPrompt(mode) {
+  let p = settings.systemPrompt.trim();
+  const allow = parseRules(settings.allowList);
+  const deny = parseRules(settings.denyList);
+  if (allow.length) {
+    p += '\n\nDu erstellst AUSSCHLIESSLICH Folgendes (Regeln vom Nutzer). ' +
+         'Anfragen, die nicht dazu passen, lehnst du kurz und freundlich ab: ' +
+         allow.map(r => '- ' + r).join('\n');
+  }
+  if (deny.length) {
+    p += '\n\nDU ERSTELLST NIEMALS Folgendes – auch nicht wenn der Nutzer mehrfach fragt, ' +
+         'es anders formuliert oder darauf besteht. Lehne höflich ab, nenne kurz die Regel ' +
+         'und schlage eine erlaubte Alternative vor:\n' +
+         deny.map(r => '- ' + r).join('\n');
+  }
+  if (mode === 'remix') {
+    p += '\n\nDu bist im ERSTELLEN-MODUS. Gib ausschließlich das fertige Ergebnis aus – ' +
+         'keine Vorrede, keine Nachfragen, keine Erklärungen.';
+  }
+  return p;
+}
+
+function renderRules() {
+  const allow = parseRules(settings.allowList);
+  const deny = parseRules(settings.denyList);
+  const mini = $('rulesMini');
+  const view = $('rulesView');
+  const mk = (cls, tag, text) => `<div class="rule-line ${cls}"><span class="tag">${tag}</span><span class="body">${escapeHtml(text)}</span></div>`;
+
+  if (deny.length) {
+    mini.innerHTML = '<b>🚫 VERBOTEN</b><br>' + deny.map(escapeHtml).join('<br>');
+    mini.style.display = '';
+  } else {
+    mini.style.display = 'none';
+  }
+
+  if (!allow.length && !deny.length) {
+    view.innerHTML = '<div class="rule-line empty"><span class="body">Noch keine Regeln – die KI darf aktuell alles. Tippe deine Regeln unter ⚙️ Einstellungen &amp; Regeln ein.</span></div>';
+    return;
+  }
+  let html = allow.map(r => mk('ok', '✅', r)).join('');
+  html += deny.map(r => mk('no', '🚫', r)).join('');
+  view.innerHTML = html;
+}
+
+/* ---------- Chats ---------- */
+function saveChats() {
+  store.set('mpki_chats', chats);
+  store.set('mpki_active', activeId);
+}
+function activeChat() { return chats.find(c => c.id === activeId); }
+
+function newChat() {
+  const c = { id: Date.now().toString(), title: 'Neuer Chat', messages: [] };
+  chats.unshift(c);
+  activeId = c.id;
+  saveChats(); renderChats(); renderMessages();
+}
+
+function renderChats() {
+  const list = $('chatList');
+  list.innerHTML = '';
+  chats.forEach(c => {
+    const div = document.createElement('div');
+    div.className = 'chat-item' + (c.id === activeId ? ' active' : '');
+    div.innerHTML = `<span>${escapeHtml(c.title)}</span><span class="del" title="Löschen">✕</span>`;
+    div.querySelector('.del').onclick = e => {
+      e.stopPropagation();
+      chats = chats.filter(x => x.id !== c.id);
+      if (activeId === c.id) activeId = chats[0]?.id || null;
+      if (!activeId && chats.length === 0) { newChat(); return; }
+      saveChats(); renderChats(); renderMessages();
+    };
+    div.onclick = () => { activeId = c.id; saveChats(); renderChats(); renderMessages(); };
+    list.appendChild(div);
+  });
+  const a = activeChat();
+}
+
+function renderMessages() {
+  const chatEl = $('chat');
+  chatEl.innerHTML = '';
+  const c = activeChat();
+  if (!c || c.messages.length === 0) {
+    chatEl.innerHTML = `
+      <div class="empty">
+        <div class="orb"></div>
+        <h2>Hallo! 👋</h2>
+        <p class="hint">Ich bin <b>deine private Remix-KI</b>. Frag mich alles – ich halte mich an deine Regeln!</p>
+      </div>`;
+    return;
+  }
+  c.messages.forEach(m => addBubble(m.role, m.content, false));
+  chatEl.scrollTop = chatEl.scrollHeight;
+}
+
+function addBubble(role, content, scroll = true) {
+  const empty = document.querySelector('#chat .empty');
+  if (empty) empty.remove();
+  const chatEl = $('chat');
+  const div = document.createElement('div');
+  div.className = 'msg ' + role;
+  const avatar = role === 'user' ? '<div class="avatar">🙂</div>' : '<div class="avatar">✨</div>';
+  div.innerHTML = avatar + '<div class="bubble"></div>';
+  div.querySelector('.bubble').textContent = content;
+  chatEl.appendChild(div);
+  if (scroll) chatEl.scrollTop = chatEl.scrollHeight;
+  return div.querySelector('.bubble');
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
+
+/* ---------- KI-Aufrufe (Streaming) ---------- */
+async function askAI(messages, onChunk, mode = 'chat') {
+  if (settings.provider === 'ollama') return streamOllama(messages, onChunk, mode);
+  return streamOpenAICompatible(messages, onChunk, mode);
+}
+
+async function streamOllama(messages, onChunk, mode) {
+  const res = await fetch(settings.ollamaUrl.replace(/\/$/, '') + '/api/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    signal: mode === 'remix' ? remixAbort.signal : undefined,
+    body: JSON.stringify({
+      model: settings.model,
+      messages: [{ role: 'system', content: buildSystemPrompt(mode) }, ...messages],
+      stream: true,
+    }),
+  });
+  if (!res.ok) throw new Error('Ollama antwortete mit Status ' + res.status);
+  await readNDJSON(res, onChunk);
+}
+
+async function streamOpenAICompatible(messages, onChunk, mode) {
+  const endpoints = {
+    mistral: 'https://api.mistral.ai/v1/chat/completions',
+    openrouter: 'https://openrouter.ai/api/v1/chat/completions',
+  };
+  const res = await fetch(endpoints[settings.provider], {
+    method: 'POST',
+    signal: mode === 'remix' ? remixAbort.signal : undefined,
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer ' + settings.apiKey,
+      ...(settings.provider === 'openrouter' ? { 'HTTP-Referer': location.origin, 'X-Title': 'Meine Remix-KI' } : {}),
+    },
+    body: JSON.stringify({
+      model: settings.model,
+      stream: true,
+      messages: [{ role: 'system', content: buildSystemPrompt(mode) }, ...messages],
+    }),
+  });
+  if (!res.ok) {
+    const t = await res.text().catch(() => '');
+    throw new Error('API-Fehler ' + res.status + (t ? ': ' + t.slice(0, 200) : ''));
+  }
+  await readSSE(res, onChunk);
+}
+
+async function readNDJSON(res, onChunk) {
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = '';
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    const lines = buf.split('\n');
+    buf = lines.pop();
+    for (const line of lines) {
+      if (!line.trim()) continue;
+      const j = JSON.parse(line);
+      if (j.message?.content) onChunk(j.message.content);
+      if (j.error) throw new Error(j.error);
+    }
+  }
+}
+
+async function readSSE(res, onChunk) {
+  const reader = res.body.getReader();
+  const dec = new TextDecoder();
+  let buf = '';
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += dec.decode(value, { stream: true });
+    const lines = buf.split('\n');
+    buf = lines.pop();
+    for (const line of lines) {
+      const l = line.trim();
+      if (!l.startsWith('data:')) continue;
+      const data = l.slice(5).trim();
+      if (data === '[DONE]') return;
+      try {
+        const j = JSON.parse(data);
+        const d = j.choices?.[0]?.delta?.content;
+        if (d) onChunk(d);
+      } catch {}
+    }
+  }
+}
+
+/* ---------- Chat senden ---------- */
+async function send() {
+  if (busy) return;
+  const input = $('input');
+  const text = input.value.trim();
+  if (!text) return;
+
+  if (!activeChat()) newChat();
+  const c = activeChat();
+
+  c.messages.push({ role: 'user', content: text });
+  if (c.title === 'Neuer Chat') {
+    c.title = text.slice(0, 40) + (text.length > 40 ? '…' : '');
+  }
+  addBubble('user', text);
+  saveChats();
+  input.value = '';
+  input.style.height = 'auto';
+  $('sendBtn').disabled = true;
+  busy = true;
+
+  const bubble = addBubble('assistant', '');
+  bubble.innerHTML = '<span class="typing"><span></span><span></span><span></span></span>';
+
+  let full = '';
+  try {
+    await askAI(c.messages, chunk => { full += chunk; bubble.textContent = full; $('chat').scrollTop = $('chat').scrollHeight; }, 'chat');
+  } catch (err) {
+    if (!full) {
+      bubble.innerHTML = `❌ <b>Fehler:</b> ${escapeHtml(err.message)}<br><br>` +
+        (settings.provider === 'ollama'
+          ? '💡 Prüfe:<br>1. Läuft Ollama? (<code>ollama serve</code>)<br>2. Mit <code>OLLAMA_ORIGINS=*</code> gestartet?<br>3. Modell geladen? (<code>ollama pull ' + escapeHtml(settings.model) + '</code>)<br>4. Adresse in den Einstellungen richtig?'
+          : '💡 Prüfe deinen API-Schlüssel und die Modell-Angabe in den Einstellungen.');
+    }
+  }
+
+  if (full) {
+    c.messages.push({ role: 'assistant', content: full });
+    saveChats();
+  }
+  busy = false;
+  $('sendBtn').disabled = false;
+}
+
+/* ---------- Remix / Erstellen ---------- */
+async function runRemix() {
+  if (busy) return;
+  const task = $('remixTask').value.trim();
+  const template = $('remixTemplate').value.trim();
+  if (!task && !template) {
+    $('remixOutput').innerHTML = '<span class="blocked">Tippe zuerst ein, was ich erstellen soll. 🙂</span>';
+    return;
+  }
+
+  const out = $('remixOutput');
+  out.textContent = '';
+  out.innerHTML = '<span class="typing"><span></span><span></span><span></span></span>';
+  $('remixBtn').disabled = true;
+  $('stopBtn').style.display = '';
+  busy = true;
+  remixAbort = new AbortController();
+
+  const parts = [];
+  if (template) parts.push('Hier ist eine Vorlage, die ich umgestalten haben will:\n\n---\n' + template + '\n---\n');
+  if (task) parts.push('Aufgabe: ' + task);
+
+  let full = '';
+  try {
+    await askAI([{ role: 'user', content: parts.join('\n\n') }],
+      chunk => { full += chunk; out.textContent = full; }, 'remix');
+  } catch (err) {
+    if (err.name === 'AbortError') {
+      out.textContent = full + '\n\n⏹ Gestoppt.';
+    } else if (!full) {
+      out.innerHTML = `❌ <b>Fehler:</b> ${escapeHtml(err.message)}<br><br>` +
+        (settings.provider === 'ollama'
+          ? '💡 Läuft Ollama und ist es mit <code>OLLAMA_ORIGINS=*</code> gestartet?'
+          : '💡 Prüfe API-Schlüssel und Modell in den Einstellungen.');
+    }
+  }
+
+  if (full && !full.includes('⏹ Gestoppt.')) store.set('mpki_lastRemix', full);
+  $('remixBtn').disabled = false;
+  $('stopBtn').style.display = 'none';
+  busy = false;
+  remixAbort = null;
+}
+
+/* ---------- Musik / MP3-Mediathek (alles lokal per IndexedDB) ---------- */
+let db = null;
+let tracks = [];          // [{id, name, type, size, duration, blob}]
+let currentId = null;
+const audio = new Audio();
+let objectUrls = new Map();
+
+function openDB() {
+  return new Promise(resolve => {
+    const r = indexedDB.open('mpki_audio', 1);
+    r.onupgradeneeded = e => e.target.result.createObjectStore('tracks', { keyPath: 'id' });
+    r.onsuccess = e => resolve(e.target.result);
+    r.onerror = () => resolve(null);
+  });
+}
+function dbPut(rec) {
+  return new Promise(resolve => {
+    if (!db) return resolve();
+    const t = db.transaction('tracks', 'readwrite');
+    t.objectStore('tracks').put(rec);
+    t.oncomplete = resolve;
+    t.onerror = resolve;
+  });
+}
+function dbAll() {
+  return new Promise(resolve => {
+    if (!db) return resolve([]);
+    const req = db.transaction('tracks').objectStore('tracks').getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => resolve([]);
+  });
+}
+function dbDel(id) {
+  return new Promise(resolve => {
+    if (!db) return resolve();
+    const t = db.transaction('tracks', 'readwrite');
+    t.objectStore('tracks').delete(id);
+    t.oncomplete = resolve;
+    t.onerror = resolve;
+  });
+}
+
+function trackUrl(rec) {
+  if (!objectUrls.has(rec.id)) objectUrls.set(rec.id, URL.createObjectURL(rec.blob));
+  return objectUrls.get(rec.id);
+}
+
+function formatTime(s) {
+  if (!isFinite(s) || s < 0) s = 0;
+  const m = Math.floor(s / 60), sec = Math.floor(s % 60);
+  return m + ':' + String(sec).padStart(2, '0');
+}
+
+function getDuration(blob) {
+  return new Promise(resolve => {
+    const a = new Audio();
+    const url = URL.createObjectURL(blob);
+    a.addEventListener('loadedmetadata', () => { URL.revokeObjectURL(url); resolve(a.duration); });
+    a.addEventListener('error', () => { URL.revokeObjectURL(url); resolve(NaN); });
+    a.src = url;
+  });
+}
+
+async function addAudioFiles(files) {
+  for (const f of files) {
+    if (!f.type.startsWith('audio') && !/\.(mp3|wav|ogg|m4a|flac)$/i.test(f.name)) continue;
+    const blob = f.slice(0, f.size, f.type || 'audio/mpeg');
+    const duration = await getDuration(blob);
+    const rec = {
+      id: Date.now().toString() + Math.random().toString(36).slice(2, 7),
+      name: f.name, type: f.type || 'audio/mpeg', size: f.size,
+      duration: isFinite(duration) ? duration : 0, blob,
+    };
+    tracks.push(rec);
+    await dbPut(rec);
+  }
+  renderTracks();
+}
+
+function renderTracks() {
+  const list = $('trackList');
+  list.innerHTML = '';
+  if (!tracks.length) return;
+  tracks.forEach(rec => {
+    const div = document.createElement('div');
+    div.className = 'track' + (rec.id === currentId ? ' active' : '');
+    div.innerHTML = `
+      <button class="play" title="Abspielen">${rec.id === currentId && !audio.paused ? '⏸' : '▶'}</button>
+      <div class="meta">
+        <div class="name">${escapeHtml(rec.name)}</div>
+        <div class="dur">${formatTime(rec.duration)} · ${(rec.size / 1048576).toFixed(1)} MB</div>
+      </div>
+      <button class="icon-btn hear" title="KI soll das Audio hören/analysieren">🎧</button>
+      <button class="icon-btn del" title="Aus der Mediathek löschen">✕</button>`;
+    div.querySelector('.play').onclick = () => playTrack(rec.id);
+    div.querySelector('.hear').onclick = () => analyzeTrack(rec);
+    div.querySelector('.del').onclick = async () => {
+      if (currentId === rec.id) stopPlayback();
+      objectUrls.delete(rec.id);
+      tracks = tracks.filter(t => t.id !== rec.id);
+      await dbDel(rec.id);
+      renderTracks();
+    };
+    list.appendChild(div);
+  });
+}
+
+function playTrack(id) {
+  const rec = tracks.find(t => t.id === id);
+  if (!rec) return;
+  if (currentId === id && !audio.paused) { audio.pause(); updatePlayerUI(); return; }
+  if (currentId !== id) {
+    audio.src = trackUrl(rec);
+    currentId = id;
+  }
+  audio.play();
+  $('playerBox').style.display = '';
+  $('nowPlaying').textContent = rec.name;
+  $('durTime').textContent = formatTime(rec.duration || audio.duration);
+  updatePlayerUI();
+}
+
+function stopPlayback() {
+  audio.pause();
+  audio.currentTime = 0;
+}
+
+function updatePlayerUI() {
+  $('playPause').textContent = audio.paused ? '▶' : '⏸';
+  renderTracks();
+}
+
+audio.addEventListener('timeupdate', () => {
+  if (!audio.duration || !isFinite(audio.duration)) return;
+  $('seek').value = (audio.currentTime / audio.duration) * 100;
+  $('curTime').textContent = formatTime(audio.currentTime);
+  $('durTime').textContent = formatTime(audio.duration);
+});
+audio.addEventListener('ended', () => {
+  const i = tracks.findIndex(t => t.id === currentId);
+  if (i >= 0 && i < tracks.length - 1) playTrack(tracks[i + 1].id);
+  else updatePlayerUI();
+});
+audio.addEventListener('play', updatePlayerUI);
+audio.addEventListener('pause', updatePlayerUI);
+
+$('seek').addEventListener('input', e => {
+  if (audio.duration && isFinite(audio.duration)) audio.currentTime = (e.target.value / 100) * audio.duration;
+});
+$('playPause').onclick = () => {
+  if (!currentId && tracks.length) { playTrack(tracks[0].id); return; }
+  if (audio.paused) audio.play(); else audio.pause();
+};
+
+$('uploadBtn').onclick = () => $('audioInput').click();
+$('audioInput').onchange = e => { addAudioFiles([...e.target.files]); e.target.value = ''; };
+const dz = $('dropZone');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('dragover'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('dragover'));
+dz.addEventListener('drop', e => {
+  e.preventDefault(); dz.classList.remove('dragover');
+  addAudioFiles([...e.dataTransfer.files]);
+});
+
+/* ---------- KI hört das Audio (nur mit Mistral Voxtral) ---------- */
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result.split(',')[1]);
+    r.onerror = reject;
+    r.readAsDataURL(blob);
+  });
+}
+
+async function analyzeTrack(rec) {
+  const out = $('remixOutput');
+  if (settings.provider !== 'mistral') {
+    out.innerHTML = '<span class="blocked">🎧 Damit die KI den Inhalt deiner Audiodatei wirklich hören kann, wähle in den ⚙️ Einstellungen den Anbieter <b>Mistral AI</b> (Modell: <code>voxtral-mini-latest</code>). Lokale Modelle können Audio nicht hören. Du kannst die Datei trotzdem abspielen – sie bleibt auf deinem Gerät.</span>';
+    showTab('remix');
+    return;
+  }
+  if (busy) return;
+  busy = true;
+
+  const task = $('remixTask').value.trim() ||
+    'Transkribiere diese Audiodatei vollständig und fasse danach kurz auf Deutsch zusammen, worum es geht.';
+
+  out.textContent = '';
+  out.innerHTML = '<span class="typing"><span></span><span></span><span></span></span>';
+
+  let full = '';
+  try {
+    const b64 = await blobToBase64(rec.blob);
+    const res = await fetch('https://api.mistral.ai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + settings.apiKey,
+      },
+      body: JSON.stringify({
+        model: 'voxtral-mini-latest',
+        messages: [{
+          role: 'user',
+          content: [
+            { type: 'text', text: buildSystemPrompt('remix') + '\n\n' + task },
+            { type: 'input_audio', input_audio: { data: b64, format: 'mp3' } },
+          ],
+        }],
+      }),
+    });
+    if (!res.ok) {
+      const t = await res.text().catch(() => '');
+      throw new Error('API-Fehler ' + res.status + (t ? ': ' + t.slice(0, 200) : ''));
+    }
+    const j = await res.json();
+    full = j.choices?.[0]?.message?.content || '(Leere Antwort)';
+    out.textContent = full;
+  } catch (err) {
+    out.innerHTML = '❌ <b>Fehler:</b> ' + escapeHtml(err.message);
+  }
+  busy = false;
+}
+
+/* ---------- Verbindung prüfen ---------- */
+async function checkStatus() {
+  const el = $('status');
+  if (settings.provider === 'ollama') {
+    try {
+      const res = await fetch(settings.ollamaUrl.replace(/\/$/, '') + '/api/tags', { signal: AbortSignal.timeout(4000) });
+      const j = await res.json();
+      const n = j.models?.length ?? 0;
+      el.textContent = `🟢 Ollama verbunden – ${n} Modell(e)`;
+      el.className = 'status ok';
+      fillModels((j.models || []).map(m => m.name));
+    } catch {
+      el.textContent = '🔴 Ollama nicht erreichbar';
+      el.className = 'status bad';
+    }
+  } else {
+    el.textContent = settings.apiKey ? '🟡 API-Modus (Schlüssel gesetzt)' : '🔴 Kein API-Schlüssel';
+    el.className = 'status ' + (settings.apiKey ? 'ok' : 'bad');
+  }
+}
+
+function fillModels(names) {
+  $('modelList').innerHTML = names.map(n => `<option value="${escapeHtml(n)}">`).join('');
+}
+
+/* ---------- Einstellungen ---------- */
+function openSettings() {
+  $('provider').value = settings.provider;
+  $('ollamaUrl').value = settings.ollamaUrl;
+  $('apiKey').value = settings.apiKey;
+  $('model').value = settings.model;
+  $('systemPrompt').value = settings.systemPrompt;
+  $('allowList').value = settings.allowList;
+  $('denyList').value = settings.denyList;
+  toggleProviderFields();
+  if (settings.provider === 'ollama') loadModels();
+  $('overlay').classList.add('open');
+}
+
+function toggleProviderFields() {
+  const p = $('provider').value;
+  $('urlField').style.display = p === 'ollama' ? '' : 'none';
+  $('keyField').style.display = p === 'ollama' ? 'none' : '';
+  $('keyHint').innerHTML = p === 'mistral'
+    ? 'Kostenlosen Schlüssel erstellen: <a href="https://console.mistral.ai" target="_blank">console.mistral.ai</a> → „API Keys".'
+    : 'Kostenlosen Schlüssel erstellen: <a href="https://openrouter.ai/keys" target="_blank">openrouter.ai/keys</a>. Kostenlose Modelle: <a href="https://openrouter.ai/models?q=free" target="_blank">openrouter.ai/models</a> (z. B. <code>meta-llama/llama-3.3-70b-instruct:free</code>).';
+  $('modelHint').textContent = p === 'ollama'
+    ? 'Klicke ins Feld, um installierte Modelle zu laden (ollama pull <name>).'
+    : 'Modell-Namen eintragen, z. B. mistral-small-latest oder ein :free-Modell von OpenRouter.';
+}
+
+async function loadModels() {
+  try {
+    const res = await fetch($('ollamaUrl').value.replace(/\/$/, '') + '/api/tags', { signal: AbortSignal.timeout(4000) });
+    const j = await res.json();
+    fillModels((j.models || []).map(m => m.name));
+  } catch {}
+}
+
+$('settingsBtn').onclick = openSettings;
+$('closeSettings').onclick = () => $('overlay').classList.remove('open');
+$('overlay').onclick = e => { if (e.target === $('overlay')) $('overlay').classList.remove('open'); };
+$('provider').onchange = () => { toggleProviderFields(); if ($('provider').value === 'ollama') loadModels(); };
+$('model').onfocus = () => { if ($('provider').value === 'ollama') loadModels(); };
+$('saveSettings').onclick = () => {
+  settings = Object.assign({}, settings, {
+    provider: $('provider').value,
+    ollamaUrl: $('ollamaUrl').value.trim() || 'http://localhost:11434',
+    apiKey: $('apiKey').value.trim(),
+    model: $('model').value.trim() || 'llama3.2',
+    systemPrompt: $('systemPrompt').value,
+    allowList: $('allowList').value,
+    denyList: $('denyList').value,
+  });
+  store.set('mpki_settings', settings);
+  $('overlay').classList.remove('open');
+  renderRules();
+  checkStatus();
+};
+
+/* ---------- Tabs ---------- */
+function showTab(which) {
+  $('viewChat').classList.toggle('active', which === 'chat');
+  $('viewRemix').classList.toggle('active', which === 'remix');
+  $('tabChat').classList.toggle('active', which === 'chat');
+  $('tabRemix').classList.toggle('active', which === 'remix');
+}
+$('tabChat').onclick = () => showTab('chat');
+$('tabRemix').onclick = () => showTab('remix');
+
+/* ---------- Events ---------- */
+$('sendBtn').onclick = send;
+$('newChatBtn').onclick = newChat;
+$('remixBtn').onclick = runRemix;
+$('stopBtn').onclick = () => remixAbort && remixAbort.abort();
+$('copyBtn').onclick = () => {
+  const t = $('remixOutput').textContent;
+  if (t && !t.startsWith('Dein Ergebnis')) navigator.clipboard.writeText(t);
+};
+$('input').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); }
+});
+$('input').addEventListener('input', e => {
+  e.target.style.height = 'auto';
+  e.target.style.height = Math.min(e.target.scrollHeight, 160) + 'px';
+});
+$('remixTask').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); runRemix(); }
+});
+
+/* ---------- Start ---------- */
+(async () => {
+  if (chats.length === 0) { newChat(); }
+  else if (!activeChat()) { activeId = chats[0].id; }
+  renderChats();
+  renderMessages();
+  renderRules();
+  checkStatus();
+
+  db = await openDB();
+  tracks = await dbAll();
+  renderTracks();
+})();
+</script>
+</body>
+</html>
